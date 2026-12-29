@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 # Configuration
 STATE_FILE = "seen_bounties.json"
 MAX_COMMENTS = 25 # Filter out overcrowded threads
+MAX_BODY_LENGTH = 4000 # GitHub issue body limit is 65536, keep safe margin
 
 # GitHub search queries for active bounty opportunities
 SEARCH_QUERIES = [
@@ -217,12 +218,16 @@ def main():
             f"**Scan Time:** {now_str}\n\n"
         )
         for idx, b in enumerate(new_bounties, start=1):
-            issue_body += (
+            entry = (
                 f"#### {idx}. [{b['title']}]({b['url']})\n"
                 f"- **Repository:** [{b['repo']}](https://github.com/{b['repo']})\n"
                 f"- **Comments:** {b['comments']}\n"
                 f"- **Last Updated:** {b['updated_at']}\n\n"
             )
+            if len(issue_body) + len(entry) > MAX_BODY_LENGTH:
+                issue_body += f"\n_...and {len(new_bounties) - idx + 1} more opportunities (truncated due to length limit)._\n"
+                break
+            issue_body += entry
         create_github_issue(repo_fullname, github_token, issue_title, issue_body)
 
     # Save state to prevent duplicate notifications
